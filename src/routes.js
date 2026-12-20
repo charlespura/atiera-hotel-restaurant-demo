@@ -1,5 +1,8 @@
 // Source paths document the corresponding screen in the PHP application.
 export const groups = [
+  { id: 'workspace', name: 'Workspace', icon: 'home', color: '#385b9b', home: 'operations' },
+  { id: 'hotel', name: 'Hotel Operations', icon: 'calendar', color: '#385b9b', home: 'room-requests' },
+  { id: 'restaurant', name: 'Restaurant Operations', icon: 'clock', color: '#a04e30', home: 'table-requests' },
   { id: 'employee', name: 'Employee', icon: 'users', color: '#60a5fa', home: 'employees' },
   { id: 'dashboard', name: 'Dashboard', icon: 'home', color: '#4ade80', home: 'dashboard' },
   { id: 'attendance', name: 'Time and Attendance', icon: 'clock', color: '#c084fc', home: 'attendance' },
@@ -12,7 +15,15 @@ export const groups = [
 ];
 const route = (id, group, title, source, kind, extra = {}) => ({ id, group, title, source, kind, ...extra });
 export const routes = [
-  route('dashboard', 'dashboard', 'Hr3 Dashboard', 'timesheet/dashboard.php', 'dashboard'),
+  route('operations', 'workspace', 'Dashboard', 'shared/dashboard', 'hospitality', { hidden: true }),
+  route('gm-dashboard', 'workspace', 'GM dashboard', 'shared/executive/dashboard', 'hospitality', { hidden: true }),
+  route('live-office', 'workspace', 'Live Office', 'shared/executive/live-office', 'hospitality', { hidden: true }),
+  route('approvals', 'workspace', 'My Approvals', 'shared/approvals', 'hospitality', { hidden: true }),
+  route('room-requests', 'hotel', 'Room Reservations', 'core1/hotel/reservations', 'hospitality'),
+  route('guest-folios', 'hotel', 'Guest Folios', 'core1/hotel/folios', 'hospitality'),
+  route('table-requests', 'restaurant', 'Table Bookings', 'core2/restaurant/tables', 'hospitality'),
+  route('staffing-planner', 'shift', 'Staffing Planner', 'hr3/staffing/planner', 'hospitality'),
+  route('dashboard', 'dashboard', 'Workforce Dashboard', 'timesheet/dashboard.php', 'dashboard'),
   route('employees', 'employee', 'Employee MasterList', 'employee/employee.php', 'employees'),
   route('add-employee', 'employee', 'Add Employee', 'employee/addemployee.php', 'add-employee'),
   route('new-hires', 'employee', 'Newly Hired Employees', 'employee/employeeNewhired.php', 'new-hires', { configure: true }),

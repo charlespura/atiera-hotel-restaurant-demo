@@ -1,12 +1,15 @@
+import { guestBookingResult, guestPage, hospitalityView } from './hospitality.js';
+import { dateValid, lookupBooking, nights, requestBooking, reviewBooking } from './hospitality-model.js';
 import { seedState, today, uid, VERSION } from './data.js';
 import * as model from './model.js';
-import { loadState, persistState, storageMode } from './storage.js';
+import { loadState, persistState, readPersistedState, storageMode } from './storage.js';
 import { routes, groups, entities, getRoute, field } from './routes.js';
 import * as ui from './ui.js';
 import { renderView, forms, claimForm, expenseItem } from './views.js';
 import { headerDate, clockTime, themeControl, loginMarkup, faceMarkup, landingMarkup, phoneMarkup, phoneContent, notificationPopover, chatPanelMarkup } from './presentation.js';
 
 const { esc, icon, button, link, card, badge, notice, person, avatar, money, fmtDate, fmtTime, formHtml, fieldHtml, tableHtml } = ui;
+const guestRoutes = ['hotel', 'stay', 'dine', 'events', 'my-booking'];
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
 let state;
@@ -31,15 +34,19 @@ function toast(message, error = false) {
   document.getElementById('toasts').append(el); setTimeout(() => el.remove(), error ? 6500 : 4000);
 }
 async function commit(change, message = '', redraw = true) {
-  const operation = mutationQueue.then(async () => {
-    const draft = structuredClone(state);
+  const save = async () => {
+    const latest = await readPersistedState();
+    const draft = structuredClone(latest?.version === VERSION ? latest : state);
     const result = await change(draft);
     await persistState(draft);
     state = draft;
     if (redraw) render();
     if (message) toast(typeof message === 'function' ? message(result) : message);
     return result;
-  });
+  };
+  const operation = mutationQueue.then(() => navigator.locks
+    ? navigator.locks.request('atiera-demo-state', save)
+    : save());
   mutationQueue = operation.catch(() => {});
   return operation;
 }
@@ -68,23 +75,31 @@ function applyAppearance() {
   document.documentElement.classList.toggle('large-text', state.settings.fontSize === 'Large');
 }
 function loginView() {
-  document.title = 'ATIERA — Secure Login · Demo';
+  document.title = 'Staff sign-in | ATIERA Hotel & Restaurant';
   document.body.dataset.page = 'login';
   app.innerHTML = loginMarkup(state);
 }
 function render() {
   if (!state) return;
   applyAppearance();
-  const hash = location.hash.replace(/^#\/?/, '') || 'dashboard';
+  const hash = location.hash.replace(/^#\/?/, '') || 'operations';
   const [requested, query] = hash.split('?');
   params = new URLSearchParams(query || '');
+  if (guestRoutes.includes(requested)) {
+    document.body.dataset.page = 'guest';
+    document.title = 'ATIERA Hotel & Restaurant | Guest site';
+    app.innerHTML = guestPage(state, requested, params, authenticated);
+    const request = document.getElementById('guest-request');
+    if (request) request.focus();
+    return;
+  }
   let requestedRoute;
   try { requestedRoute = getRoute(decodeURIComponent(requested)); } catch { requestedRoute = null; }
-  activeRoute = requestedRoute || getRoute('dashboard');
+  activeRoute = requestedRoute || getRoute('operations');
   ctx.report = null; ctx.entity = null;
   if (['face', 'mobile'].includes(activeRoute.id)) {
     document.body.dataset.page = activeRoute.id;
-    document.title = `${activeRoute.title} | ATIERA HR3 Demo`;
+    document.title = `${activeRoute.title} | ATIERA Hotel & Restaurant Demo`;
     app.innerHTML = activeRoute.id === 'face' ? faceMarkup(state, params, authenticated) : landingMarkup(state, authenticated);
     return;
   }
@@ -96,17 +111,26 @@ function render() {
     return;
   }
   document.body.dataset.page = activeRoute.id;
+  if (activeRoute.id === 'live-office') {
+    document.title = 'Live Office | ATIERA Hotel & Restaurant Demo';
+    app.innerHTML = `<main class="live-office-page" id="main-content" tabindex="-1"><header><h1 id="main-content-title">Live Office</h1>${link('gm-dashboard', '← GM dashboard')}</header>${hospitalityView(state, 'live-office', params)}</main>`;
+    return;
+  }
   const group = groups.find(g => g.id === activeRoute.group);
   const groupRoutes = routes.filter(r => r.group === activeRoute.group && !r.hidden && r.id !== 'dashboard');
   const tabRoutes = groupRoutes.filter(r => !r.configure && r.id !== 'create-user');
   const configRoutes = groupRoutes.filter(r => r.configure);
   const unread = state.notifications.filter(n => !n.read).length;
-  const title = activeRoute.id === 'dashboard' ? 'Hr3 Dashboard' : activeRoute.id === 'users' ? 'User Management | Profile' : `${group.name} | ${activeRoute.title}`;
-  document.title = `${activeRoute.title} | ATIERA HR3 Demo`;
+  const title = activeRoute.kind === 'hospitality' || activeRoute.id === 'profile' ? activeRoute.title : activeRoute.id === 'dashboard' ? 'Workforce Dashboard' : activeRoute.id === 'users' ? 'User Management | Profile' : `${group.name} | ${activeRoute.title}`;
+  document.title = `${activeRoute.title} | ATIERA Hotel & Restaurant Demo`;
   let content;
-  try { content = renderView(state, activeRoute, params, ctx); }
+  try {
+    content = activeRoute.kind === 'hospitality'
+      ? hospitalityView(state, activeRoute.id, params)
+      : renderView(state, activeRoute, params, ctx);
+  }
   catch (error) { content = card('Unable to display this screen', notice(esc(error.message), 'warning') + button('Return to Dashboard', 'go-dashboard', '', 'primary')); console.error(error); }
-  app.innerHTML = `<div class="app-shell ${state.settings.collapsed ? 'collapsed' : ''} ${mobileOpen ? 'sidebar-open' : ''} ${state.settings.focusMode ? 'focus-mode' : ''}"><button class="sidebar-backdrop" data-action="close-sidebar" aria-label="Close navigation"></button><aside class="sidebar" aria-label="Main navigation"><a class="sidebar-brand" href="#/dashboard"><img src="./assets/${state.settings.collapsed && innerWidth > 700 ? 'logo2' : 'logo'}.png" alt="Atiera HR3"></a>${button('', 'collapse-sidebar', 'aria-label="Collapse navigation"', 'sidebar-collapse', 'chevron')}<nav class="sidebar-nav">${button(`${icon('search')}<span>Global Search…</span>`, 'search', '', 'sidebar-search')}${groups.filter(g => g.id !== 'settings').map(g => `<a href="#/${g.home}" title="${g.name}" class="sidebar-link ${g.id === activeRoute.group ? 'active' : ''}" style="--nav-color:${g.color}" ${g.id === activeRoute.group ? 'aria-current="page"' : ''}>${icon(g.icon)}<span class="sidebar-text">${g.name}</span></a>`).join('')}</nav><img class="sidebar-watermark" src="./assets/logo.png" alt=""></aside><div class="workspace"><header class="topbar">${button('', 'open-sidebar', 'aria-label="Open navigation"', 'icon-btn mobile-menu', 'menu')}<div class="topbar-title"><h1 id="main-content-title">${esc(title)}</h1></div><div class="header-actions"><time class="header-clock" data-live-header>${headerDate()}</time>${button('', 'fullscreen', 'aria-label="Toggle fullscreen" title="Fullscreen"', 'header-utility', 'fullscreen')}${button('', 'focus', `aria-label="Toggle focus mode" title="Focus mode" aria-pressed="${!!state.settings.focusMode}"`, 'header-utility', 'focus')}${themeControl(state)}<button type="button" class="notification-button header-utility" data-action="notification-menu" aria-label="Notifications, ${unread} unread" aria-expanded="${notificationOpen}">${icon('bell')}${unread ? `<span class="notification-count">${unread > 99 ? '99+' : unread}</span>` : ''}</button><button class="profile-button" data-action="profile-menu" aria-label="Open account menu" aria-expanded="${profileOpen}"><span class="profile-avatar-wrap">${avatar(state.employees.find(e => e.id === 'emp-1'))}<i></i></span><div><strong>Charles Pura</strong><small><span>Admin</span><i>•</i> HR3</small></div>${icon('down')}</button></div></header><div id="header-popovers">${profileOpen ? profileMenu() : ''}${notificationOpen ? notificationPopover(state) : ''}</div><div class="demo-strip" hidden>${icon('shield')}<span>Portfolio Demo · Fictional data · Changes stay in your browser</span></div>${tabRoutes.length ? `<nav class="subnav" aria-label="${esc(group.name)} submodules">${tabRoutes.map(r => link(r.id, `${icon(r.id.includes('log') ? 'refresh' : r.id.includes('profile') || r.id === 'users' ? 'user' : group.icon)}${esc(r.title)}`, activeRoute.id === r.id ? 'active' : '')).join('')}${configRoutes.length ? `<details><summary>${icon('settings')}Configure ${icon('down')}</summary><div class="configure-menu">${configRoutes.map(r => link(r.id, esc(r.title))).join('')}</div></details>` : ''}</nav>` : ''}<main id="main-content" class="page-content ${activeRoute.id === 'dashboard' ? 'dashboard-content' : ''}" tabindex="-1">${content}</main><footer class="footer"><span>© ${today().slice(0, 4)} ATIERA Hotel & Restaurant · Portfolio Demo by Charles Pura · Browser-local data</span><span>${link('settings', 'Settings')} · ${link('health', 'Reset / Backup')} · ${link('help', 'Help')} · ${link('mobile', 'Download App')}</span></footer></div>${chatOpen ? chatPanelMarkup(state, chatExpanded) : ''}${button(`<img src="./assets/logo2.png" alt=""><span>Chat</span>`, 'chat', `aria-label="Open HR assistant" aria-expanded="${chatOpen}"`, 'floating-chat')}${button('', 'accessibility', 'aria-label="Accessibility settings"', 'icon-btn floating-help', 'accessibility')}<nav class="mobile-bottom-nav" aria-label="Quick modules">${[['attendance', 'Time', 'clock'], ['schedule', 'Shift', 'calendar'], ['timesheets', 'Timesheet', 'file'], ['leaves', 'Leave', 'plane'], ['claims', 'Claims', 'money']].map(([id, title, symbol]) => link(id, `${icon(symbol)}${title}`, activeRoute.id === id ? 'active' : '')).join('')}</nav></div>`;
+  app.innerHTML = `<div class="app-shell ${state.settings.collapsed ? 'collapsed' : ''} ${mobileOpen ? 'sidebar-open' : ''} ${state.settings.focusMode ? 'focus-mode' : ''}"><button class="sidebar-backdrop" data-action="close-sidebar" aria-label="Close navigation"></button><aside class="sidebar" aria-label="Main navigation"><a class="sidebar-brand" href="#/operations"><img src="./assets/logo2.png" alt=""><span><strong>ATIERA</strong><small>Hotel &amp; Restaurant</small></span></a>${button('', 'collapse-sidebar', 'aria-label="Collapse navigation"', 'sidebar-collapse', 'chevron')}${sidebarMarkup()}</aside><div class="workspace"><header class="topbar">${button('', 'open-sidebar', 'aria-label="Open navigation"', 'icon-btn mobile-menu', 'menu')}<div class="topbar-title"><h1 id="main-content-title">${esc(title)}</h1></div><div class="header-actions"><time class="header-clock" data-live-header>${headerDate()}</time>${button('', 'fullscreen', 'aria-label="Toggle fullscreen" title="Fullscreen"', 'header-utility', 'fullscreen')}${button('', 'focus', `aria-label="Toggle focus mode" title="Focus mode" aria-pressed="${!!state.settings.focusMode}"`, 'header-utility', 'focus')}${themeControl(state)}<button type="button" class="notification-button header-utility" data-action="notification-menu" aria-label="Notifications, ${unread} unread" aria-expanded="${notificationOpen}">${icon('bell')}${unread ? `<span class="notification-count">${unread > 99 ? '99+' : unread}</span>` : ''}</button><button class="profile-button" data-action="profile-menu" aria-label="Open account menu" aria-expanded="${profileOpen}"><span class="profile-avatar-wrap">${avatar(state.employees.find(e => e.id === 'emp-1'))}<i></i></span><div><strong>Charles Pura</strong><small><span>Super Admin</span></small></div>${icon('down')}</button></div></header><div id="header-popovers">${profileOpen ? profileMenu() : ''}${notificationOpen ? notificationPopover(state) : ''}</div><div class="demo-strip" hidden>${icon('shield')}<span>Portfolio Demo · Fictional data · Changes stay in your browser</span></div>${tabRoutes.length ? `<nav class="subnav" aria-label="${esc(group.name)} submodules">${tabRoutes.map(r => link(r.id, `${icon(r.id.includes('log') ? 'refresh' : r.id.includes('profile') || r.id === 'users' ? 'user' : group.icon)}${esc(r.title)}`, activeRoute.id === r.id ? 'active' : '')).join('')}${configRoutes.length ? `<details><summary>${icon('settings')}Configure ${icon('down')}</summary><div class="configure-menu">${configRoutes.map(r => link(r.id, esc(r.title))).join('')}</div></details>` : ''}</nav>` : ''}<main id="main-content" class="page-content ${activeRoute.id === 'dashboard' ? 'dashboard-content' : ''}" tabindex="-1">${content}</main><footer class="footer"><span>© ${today().slice(0, 4)} ATIERA Hotel & Restaurant · Portfolio Demo by Charles Pura · Browser-local data</span><span>${link('settings', 'Settings')} · ${link('health', 'Reset / Backup')} · ${link('help', 'Help')} · ${link('mobile', 'Download App')}</span></footer></div>${chatOpen ? chatPanelMarkup(state, chatExpanded) : ''}${button(`<img src="./assets/logo2.png" alt=""><span>Chat</span>`, 'chat', `aria-label="Open HR assistant" aria-expanded="${chatOpen}"`, 'floating-chat')}${button('', 'accessibility', 'aria-label="Accessibility settings"', 'icon-btn floating-help', 'accessibility')}<nav class="mobile-bottom-nav" aria-label="Quick modules">${[['operations', 'Home', 'home'], ['room-requests', 'Hotel', 'calendar'], ['table-requests', 'Dining', 'clock'], ['attendance', 'Time', 'check'], ['profile', 'Profile', 'user']].map(([id, title, symbol]) => link(id, `${icon(symbol)}${title}`, activeRoute.id === id ? 'active' : '')).join('')}</nav></div>`;
   if (chatOpen) { refreshChat(); const input = document.querySelector('.chat-form input'); if (input) input.value = chatDraft; }
   if (storageMode !== 'IndexedDB') {
     const strip = document.querySelector('.demo-strip'); strip.hidden = false;
@@ -115,6 +139,27 @@ function render() {
   if (activeRoute.kind === 'health') document.getElementById('storage-status').textContent = storageMode;
   updateDependentPositions(document.querySelector('form[data-entity="employees"]'));
 }
+const foldedSidebar = new Set();
+function sidebarMarkup() {
+  const linkItem = (id, title, symbol, byGroup) => {
+    const current = activeRoute.id === id || (byGroup && activeRoute.group === getRoute(id).group);
+    return `<a href="#/${id}" title="${esc(title)}" class="sidebar-link ${current ? 'active' : ''}" ${current ? 'aria-current="page"' : ''}>${icon(symbol)}<span class="sidebar-text">${esc(title)}</span></a>`;
+  };
+  const section = (id, title, items) => `<details class="workspace-nav-section" data-section="${id}" ${!foldedSidebar.has(id) || items.some(([route]) => route === activeRoute.id) ? 'open' : ''}><summary><span>${title}</span>${icon('down')}</summary><div>${items.map(item => linkItem(...item)).join('')}</div></details>`;
+  const workforce = groups.filter(group => !['workspace', 'hotel', 'restaurant', 'settings', 'user', 'employee'].includes(group.id));
+  return `<nav class="sidebar-nav">${button(`${icon('search')}<span>Search workspace…</span>`, 'search', '', 'sidebar-search')}
+    ${section('workspace', 'Workspace', [['operations', 'Dashboard', 'home'], ['gm-dashboard', 'GM Dashboard', 'file'], ['live-office', 'Live Office', 'users'], ['approvals', 'My Approvals', 'check'], ['employees', 'Employees', 'users', true]])}
+    ${section('hotel', 'CORE1 · Hotel', [['room-requests', 'Room Reservations', 'calendar'], ['guest-folios', 'Guest Folios', 'file']])}
+    ${section('restaurant', 'CORE2 · Restaurant', [['table-requests', 'Table Bookings', 'clock']])}
+    ${section('workforce', 'HR3 · Time & Leave', workforce.map(group => [group.home, group.id === 'dashboard' ? 'Workforce Dashboard' : group.name, group.icon, true]))}
+    ${section('settings', 'Account', [['users', 'User Management', 'users', true], ['profile', 'My Profile', 'user'], ['settings', 'Settings', 'settings'], ['hotel', 'Guest Website', 'home']])}</nav>`;
+}
+document.addEventListener('toggle', event => {
+  const section = event.target.closest?.('.workspace-nav-section');
+  if (!section) return;
+  if (section.open) foldedSidebar.delete(section.dataset.section);
+  else foldedSidebar.add(section.dataset.section);
+}, true);
 function refreshHeaderPanels() {
   const root = document.getElementById('header-popovers');
   if (root) root.innerHTML = `${profileOpen ? profileMenu() : ''}${notificationOpen ? notificationPopover(state) : ''}`;
@@ -248,12 +293,13 @@ async function finishLogin(remember = false) {
   if (remember) localStorage.setItem('atiera-demo-remember', 'true'); else localStorage.removeItem('atiera-demo-remember');
   await commit(s => { s.loginLogs.unshift({ id: uid('login'), date: new Date().toISOString(), username: 'admin', result: 'Success', device: 'Demo browser' }); model.audit(s, 'Admin signed in', 'Authentication'); }, '', false);
   closeModal();
-  if (location.hash && getRoute(location.hash.slice(2).split('?')[0])) render(); else navigate('dashboard');
+  if (getRoute(location.hash.slice(2).split('?')[0])) render(); else navigate('operations');
   toast('Welcome back, Charles Pura.');
 }
 const syncKeys = ['employees', 'attendance', 'shifts', 'leaves', 'claims', 'users', 'departments', 'positions', 'leaveTypes', 'leaveBalances', 'shiftTypes', 'shiftRequests', 'requestTypes', 'statusTypes', 'holidays', 'events', 'expenses', 'roles', 'locations'];
 function validateBackup(value) {
   model.requireThat(value?.version === VERSION && value.settings && value.profile, 'This is not a compatible HR3 demo backup.');
+  model.requireThat(value.hospitalityBookings === undefined || Array.isArray(value.hospitalityBookings), 'The backup contains invalid booking data.');
   const required = Object.entries(seedState()).filter(([, v]) => Array.isArray(v)).map(([key]) => key);
   for (const key of required) model.requireThat(Array.isArray(value[key]), `The backup is missing ${key}.`);
   const admin = value.employees.find(e => e.id === 'emp-1'); const account = value.users.find(u => u.id === 'user-1');
@@ -264,14 +310,32 @@ function validateBackup(value) {
 async function handleAction(action, el) {
   const id = el.dataset.id; const entity = el.dataset.entity;
   switch (action) {
+    case 'booking-review': {
+      model.requireThat(authenticated, 'Sign in to review bookings.');
+      const next = el.dataset.status;
+      if (next === 'Cancelled') {
+        openModal('Cancel booking', formHtml([field('reason', 'Reason for guest', 'textarea')], {}, state, 'booking-cancel', `data-id="${esc(id)}"`, 'Cancel booking'));
+      } else {
+        await commit(s => {
+          const row = reviewBooking(s, id, next);
+          model.audit(s, `Booking ${next.toLowerCase()}`, row.kind === 'room' ? 'Hotel' : 'Restaurant');
+        }, `Booking updated to ${next.toLowerCase()}.`);
+        navigate(activeRoute.id, { view: 'all' });
+      }
+      return;
+    }
     case 'close-modal': closeModal(); return;
     case 'cancel-form': if (modal.open) closeModal(); else navigate(activeRoute.group === 'employee' ? 'employees' : activeRoute.group === 'user' ? 'users' : activeRoute.group === 'claims' ? 'claims' : 'dashboard'); return;
-    case 'go-dashboard': navigate('dashboard'); return;
+    case 'go-dashboard': navigate('operations'); return;
     case 'confirm': {
       el.disabled = true;
       try { await confirmation?.(); closeModal(); } catch (error) { const target = document.getElementById('confirm-error'); if (target) { target.hidden = false; target.textContent = error.message; } else throw error; } finally { el.disabled = false; }
       return;
     }
+    case 'login-language':
+      await commit(s => { s.settings.loginLanguage = el.dataset.language === 'fil' ? 'fil' : 'en'; });
+      document.querySelector(`[data-language="${el.dataset.language}"]`)?.focus();
+      return;
     case 'theme': await commit(s => { s.settings.theme = s.settings.theme === 'dark' ? 'light' : 'dark'; }); return;
     case 'toggle-password': { const input = document.getElementById(el.dataset.target); input.type = input.type === 'password' ? 'text' : 'password'; el.setAttribute('aria-label', input.type === 'password' ? 'Show password' : 'Hide password'); return; }
     case 'forgot-password': openModal('Demo Password Recovery', notice('The demo account always uses admin / admin. No password recovery email is sent.') + `<div class="modal-footer">${button('Return to Login', 'close-modal', '', 'primary')}</div>`); return;
@@ -415,8 +479,47 @@ async function submitForm(form) {
   }
   const data = await readForm(form);
   switch (name) {
+    case 'guest-stay':
+      model.requireThat(dateValid(data.start) && data.start >= today() && dateValid(data.end) && nights(data.start, data.end) >= 1 && nights(data.start, data.end) <= 30, 'Choose a stay of 1 to 30 nights starting today or later.');
+      navigate('stay', data);
+      return;
+    case 'guest-booking': {
+      const row = await commit(s => {
+        const item = requestBooking(s, form.dataset.kind, data);
+        model.audit(s, 'Online booking requested', item.kind === 'room' ? 'Hotel' : 'Restaurant');
+        if (s.settings.inAppEnabled) {
+          const title = item.kind === 'room' ? 'Room booking requested' : 'Table booking requested';
+          s.notifications.unshift({ id: uid('notice'), title, message: 'Review the request in your booking queue.', link: item.kind === 'room' ? 'room-requests' : 'table-requests', date: new Date().toISOString(), read: false });
+        }
+        return item;
+      }, '', false);
+      if (form.isConnected) openModal('Booking request sent', guestBookingResult(row, true));
+      return;
+    }
+    case 'booking-lookup': {
+      const stored = await readPersistedState();
+      const row = lookupBooking(stored?.version === VERSION ? stored : state, data.reference, data.email);
+      model.requireThat(row, 'No booking with that reference and email was found in this browser.');
+      if (form.isConnected) openModal('Booking status', guestBookingResult(row));
+      return;
+    }
+    case 'booking-cancel':
+      model.requireThat(authenticated, 'Sign in to review bookings.');
+      await commit(s => {
+        const row = reviewBooking(s, form.dataset.id, 'Cancelled', data.reason);
+        model.audit(s, 'Booking cancelled', row.kind === 'room' ? 'Hotel' : 'Restaurant');
+      }, 'Booking cancelled.');
+      closeModal();
+      navigate(activeRoute.id, { view: 'all' });
+      return;
+    case 'staffing-date':
+      navigate('staffing-planner', data);
+      return;
+    case 'gm-period':
+      navigate('gm-dashboard', data);
+      return;
     case 'login': {
-      if (data.username !== 'admin' || data.password !== 'admin') {
+      if (!['admin', 'admin@example.com'].includes(data.username.toLowerCase()) || data.password !== 'admin') {
         await commit(s => s.loginLogs.unshift({ id: uid('login'), date: new Date().toISOString(), username: data.username.slice(0, 80), result: 'Failed', device: 'Demo browser' }), '', false);
         throw new Error('Use admin as the username and admin as the password.');
       }
@@ -497,7 +600,7 @@ document.addEventListener('click', event => {
   const anchor = event.target.closest('a[href^="#/"]');
   if (anchor) {
     const target = anchor.getAttribute('href').slice(2).split('?')[0];
-    if (!authenticated && !['login', 'mobile', 'face', 'terms', 'privacy'].includes(target)) { event.preventDefault(); navigate('login'); return; }
+    if (!authenticated && !['login', 'mobile', 'face', 'terms', 'privacy', ...guestRoutes].includes(target)) { event.preventDefault(); navigate('login'); return; }
     closeModal(); mobileOpen = false; profileOpen = false; notificationOpen = false;
     if (anchor.hash === location.hash) render();
   }
@@ -542,7 +645,7 @@ document.addEventListener('keydown', event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && authenticated) { event.preventDefault(); showSearch(); }
   if (event.key === 'Escape') { mobileOpen = false; profileOpen = false; notificationOpen = false; refreshHeaderPanels(); document.querySelector('.app-shell')?.classList.remove('sidebar-open'); }
 });
-window.addEventListener('hashchange', () => { mobileOpen = false; profileOpen = false; notificationOpen = false; closeModal(); render(); window.scrollTo({ top: 0 }); });
+window.addEventListener('hashchange', () => { mobileOpen = false; profileOpen = false; notificationOpen = false; closeModal(); window.scrollTo({ top: 0 }); render(); });
 setInterval(() => { const clock = document.getElementById('live-clock'); if (clock) clock.textContent = clockTime(); const header = document.querySelector('[data-live-header]'); if (header) header.textContent = headerDate(); }, 1000);
 
 try {

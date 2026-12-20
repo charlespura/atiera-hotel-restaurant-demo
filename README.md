@@ -1,23 +1,22 @@
-# ATIERA HR3 — Portfolio Demo
+# ATIERA Hotel & Restaurant Demo
 
-A standalone, interactive administration demo of the **Atiera Hotel & Restaurant HR3 Management System**, by **Charles Pura**. It retains the original branding, dark sidebar, module navigation, and workflows using fictional employee and transaction records.
+[Open the live demo](https://charlespura.github.io/atiera-hotel-restaurant-demo/) · Public staff login `admin` / `admin`
 
-The login, app landing page, standalone face clock, dashboard, user summary cards, header controls, notification dropdown, and floating assistant follow the supplied screenshots of the original system. Counts and names continue to come from fictional local demo records.
+A standalone portfolio demo by Charles Pura. The original demo opened to an HR3 administrator workspace. The current demo opens to the Atiera staff sign-in, with a shared dashboard, GM reporting, Live Office, staff profile and a public guest site.
 
-**Login:** `admin` / `admin`  
-**Administrator:** Charles Pura
+| Area | What you can try |
+| --- | --- |
+| Staff workspace | Open approval queues, check your schedule, review the GM dashboard by month and edit the demo profile |
+| Live Office | Explore the interactive floor plan, inspect local activity by department and step through a booking story |
+| Hotel | Browse rooms and prices, request a stay, confirm or decline it as staff, check in or out and review the folio |
+| Restaurant | Browse outlet menus, submit a table request, confirm or decline it as staff, seat guests and complete service |
+| Workforce | Compare booking demand with scheduled staff, manage attendance and shifts, and review timesheets, leave and claims |
 
-This folder is the entire application. You can move or rename it, remove it from the PHP project, and put its contents in a separate repository. It does not read or change the original system.
+The guest site uses fictional contact details. Submit a request, review it in the staff booking queue and use the reference with the same email on **My booking**. Bookings, profile changes and approval activity are saved in the visitor's browser. The demo runs on GitHub Pages with static HTML, CSS and JavaScript. Staff sign-in and activity are local demonstrations. Payments and production services require the original application's backend.
 
 ## Run locally
 
-With XAMPP running, open:
-
-```text
-http://localhost/public_html/portfolio-demo/
-```
-
-Or open a terminal inside this folder and run:
+Open a terminal inside this folder and run:
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1
@@ -25,7 +24,7 @@ python3 -m http.server 4173 --bind 127.0.0.1
 
 Then visit `http://127.0.0.1:4173/`.
 
-The public app landing page is at `#/mobile`, and the standalone face clock is at `#/face`. Both can be opened from the login screen before signing in.
+The guest site is at `#/hotel`. The public app landing page is at `#/mobile`, and the standalone face clock is at `#/face`. Both can be opened from the login screen before signing in.
 
 Use an HTTP server instead of double-clicking `index.html`; browser JavaScript modules require HTTP/HTTPS. No `npm install`, build, PHP, Composer, SQLite, MySQL, API key, Firebase account, or paid service is needed.
 
@@ -60,7 +59,7 @@ Publish only this demo folder's contents. No files from the parent PHP project, 
 | Integrations | Local email/Discord outboxes and simulated delivery; Firestore collection explorer; validated local GET/POST API explorer; upload/download of a local cloud snapshot |
 | Reports & tools | CSV and actual PDF downloads, JSON backup/restore, reset, audit logs, global search, floating HR assistant with help/expand/example voice input, public mobile app landing page and interactive phone previews, privacy/terms/help |
 
-See [SCREENS.md](SCREENS.md) for the 60 screens and their corresponding original PHP paths.
+See [SCREENS.md](SCREENS.md) for the original HR3 screens and their corresponding PHP paths.
 
 ## Try these workflows
 
@@ -99,7 +98,8 @@ src/views.js        Screen content
 src/presentation.js Screenshot-based public pages, phone previews and floating panels
 src/app.js          Login, routing, dialogs and interactions
 src/styles.css      Original-style responsive UI and themes
-src/reference.css   Layout and color refinements from the supplied screenshots
+src/reference.css   Original HR3 screen styling
+src/hospitality*    Guest booking, workspace reporting, Live Office and their styles
 tests/              Workflow checks
 ```
 
@@ -110,3 +110,12 @@ npm test
 ```
 
 The tests check business behavior such as duplicate clock-in protection, overnight hours, approval/balance updates, claim budgets, schedule changes, configuration references, and simulated delivery. Browser QA details are in [VALIDATION.md](VALIDATION.md).
+
+## Asset credits
+
+Room, dining and event photos are the sample assets documented in the [Atiera reference project](https://github.com/charlespura/Atiera-Hotel-And-Restaurant/blob/main/docs/booking-site.md). The original images are available on [Unsplash](https://unsplash.com/license).
+
+- Hotel imagery [Hero room](https://images.unsplash.com/photo-1611892440504-42a792e24d32), [classic room](https://images.unsplash.com/photo-1631049307264-da0ec9d70304), [deluxe room](https://images.unsplash.com/photo-1618773928121-c32242e63f39) and [suite](https://images.unsplash.com/photo-1590490360182-c33d57733427).
+- Dining and events imagery [Hero dining](https://images.unsplash.com/photo-1414235077428-338989a2e8c0), [restaurant](https://images.unsplash.com/photo-1555396273-367ea4eb4db5), [lounge](https://images.unsplash.com/photo-1517248135467-4c7edcad34c4) and [ballroom](https://images.unsplash.com/photo-1519167758481-83f550bb49b3).
+
+Font licenses accompany the [Fraunces](assets/hospitality/Fraunces-OFL.txt) and [Manrope](assets/hospitality/Manrope-OFL.txt) files.

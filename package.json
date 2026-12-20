@@ -1,9 +1,9 @@
 {
-  "name": "atiera-hr3-portfolio-demo",
+  "name": "atiera-hotel-restaurant-demo",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Standalone browser-only Atiera HR3 portfolio demo by Charles Pura",
+  "description": "Standalone browser-only Atiera Hotel & Restaurant portfolio demo by Charles Pura",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "test:browser": "node tests/browser.cjs",

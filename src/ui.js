@@ -46,6 +46,8 @@ const paths = {
   chart: '<path d="M3 3v18h18M7 16v-5m5 5V7m5 9v-8"/>',
   location: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   lock: '<rect x="4" y="10" width="16" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v3"/>',
+  key: '<path d="M13 9a4 4 0 1 0-4 4h1l-4 4v3h3v-2h2l4-4a4 4 0 0 0-2-5Z"/><path d="M10 9h.01"/>',
+  qr: '<path d="M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm12 0h3v3h3v3m-6 0v-3m6-5v2M3 12h3m6-9v3m0 6h6m-6 2v4"/>',
   code: '<path d="m7 6-6 6 6 6M17 6l6 6-6 6M14 3l-4 18"/>'
 };
 export const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;

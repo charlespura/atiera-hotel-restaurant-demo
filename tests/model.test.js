@@ -60,7 +60,7 @@ test('completed timesheets support bulk approval; incomplete sets are atomic', (
   assert.equal(other.review, 'Pending');
 });
 test('leave approval deducts days and cancellation restores the balance', () => {
-  const s = seedState(); const row = m.saveLeave(s, leave());
+  const s = seedState(); const row = m.saveLeave(s, leave({ start: `${today().slice(0, 4)}-02-10`, end: `${today().slice(0, 4)}-02-11` }));
   assert.equal(m.leaveBalance(s, 'emp-1', 'Vacation Leave').remaining, 15);
   m.reviewLeave(s, row.id, 'Approved'); assert.equal(m.leaveBalance(s, 'emp-1', 'Vacation Leave').remaining, 13);
   m.reviewLeave(s, row.id, 'Cancelled'); assert.equal(m.leaveBalance(s, 'emp-1', 'Vacation Leave').remaining, 15);

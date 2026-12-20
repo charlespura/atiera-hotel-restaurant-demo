@@ -42,6 +42,67 @@ const ROOT = path.resolve(__dirname, '..');
     assert.equal((await read()).loginLogs[0].result, 'Failed');
     await page.locator('#username').fill('admin'); await page.locator('#password').fill('admin'); await page.locator('form[data-form=login] button[type=submit]').click();
     await page.waitForSelector('.workspace'); checks.push('Admin login and failed-login logging');
+    await page.waitForSelector('.workspace-hero');
+    await page.screenshot({ path: artifact('atiera-workspace.png') });
+    await go('gm-dashboard');
+    await page.locator('form[data-form="gm-period"] [name=month]').fill('2026-07');
+    await page.locator('form[data-form="gm-period"] button').click();
+    await page.waitForURL(/month=2026-07/);
+    await page.screenshot({ path: artifact('atiera-gm-dashboard.png') });
+    await go('live-office');
+    await page.getByRole('link', { name: 'Demo workflows off' }).click();
+    await page.getByText('A guest sends a room request').waitFor();
+    await page.getByRole('link', { name: /Next story step/ }).click();
+    await page.getByText('Front Office confirms the reservation').waitFor();
+    await page.screenshot({ path: artifact('atiera-live-office.png') });
+    await go('profile');
+    await page.getByRole('heading', { name: 'Employment information' }).waitFor();
+    await page.locator('form[data-form=profile] [name=phone]').fill('09000000001');
+    await page.locator('form[data-form=profile] button[type=submit]').click();
+    await waitState(s => s.profile.phone === '09000000001');
+
+    await page.goto(`${BASE}#/hotel`);
+    await page.waitForSelector('.guest-hero');
+    await page.getByRole('button', { name: 'Find a room' }).click();
+    await page.getByRole('link', { name: 'Request this room' }).first().click();
+    await page.getByRole('button', { name: 'Send room request' }).click();
+    const roomReference = await page.locator('#modal[open] .booking-reference').innerText();
+    assert.match(roomReference, /^RES-/);
+    await go('room-requests');
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await page.getByRole('button', { name: 'Check in' }).click();
+    await page.getByRole('button', { name: 'Check out' }).click();
+    await waitState(s => s.hospitalityBookings.some(row => row.ref === roomReference && row.status === 'Completed'));
+    await go('guest-folios');
+    await page.getByRole('cell', { name: 'Alex Guest' }).waitFor();
+    await page.goto(`${BASE}#/my-booking`);
+    await page.locator('form[data-form=booking-lookup] [name=reference]').fill(roomReference);
+    await page.locator('form[data-form=booking-lookup] [name=email]').fill('alex@example.com');
+    await page.getByRole('button', { name: 'Find booking' }).click();
+    await page.locator('#modal').getByText('Completed', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+
+    await page.goto(`${BASE}#/dine`);
+    await page.getByRole('link', { name: 'Request a table' }).first().click();
+    await page.getByRole('button', { name: 'Send table request' }).click();
+    const tableReference = await page.locator('#modal[open] .booking-reference').innerText();
+    assert.match(tableReference, /^TBL-/);
+    await go('table-requests');
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await page.getByRole('button', { name: 'Seat party' }).click();
+    await page.getByRole('button', { name: 'Complete service' }).click();
+    await waitState(s => s.hospitalityBookings.some(row => row.ref === tableReference && row.status === 'Completed'));
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const view of ['hotel', 'stay', 'dine', 'events', 'my-booking']) {
+        await page.goto(`${BASE}#/${view}`);
+        await page.waitForSelector('.guest-site');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Guest route overflow ${view} at ${width}`);
+      }
+    }
+    checks.push('Workspace, GM reporting period, Live Office story, profile edit, room and table lifecycles, guest lookup and mobile guest pages');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await go('dashboard');
     assert.equal(await page.locator('.mobile-menu').isVisible(), false);
     assert.equal(await page.locator('.dashboard-stats').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 4);
     await page.locator('[data-action=notification-menu]').click(); await page.waitForSelector('.notification-popover');

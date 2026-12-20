@@ -12,10 +12,7 @@ export async function loadState() {
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(new Error('Storage is blocked by another tab.'));
     });
-    const saved = await new Promise((resolve, reject) => {
-      const request = connection.transaction('state').objectStore('state').get('current');
-      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
-    });
+    const saved = await readPersistedState();
     const value = saved?.version === VERSION ? saved : seedState();
     if (!saved) await persistState(value);
     return value;
@@ -23,6 +20,14 @@ export async function loadState() {
     storageMode = 'Temporary memory';
     return seedState();
   }
+}
+export async function readPersistedState() {
+  if (!connection || storageMode !== 'IndexedDB') return null;
+  return new Promise((resolve, reject) => {
+    const request = connection.transaction('state').objectStore('state').get('current');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
 }
 export async function persistState(state) {
   if (storageMode === 'Temporary memory' || !connection) return;

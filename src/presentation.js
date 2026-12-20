@@ -12,7 +12,46 @@ export function themeControl(s, compact = false) {
   return button(compact ? '🌓' : `${icon('sun')}<span>${s.settings.theme === 'dark' ? 'LIGHT' : 'DARK'}</span>`, 'theme', 'aria-label="Toggle dark mode"', compact ? 'login-theme' : 'theme-pill');
 }
 export function loginMarkup(s) {
-  return `<main class="login-page" id="main-content"><div class="login-watermark"><img src="./assets/logo.png" alt=""></div><section class="login-intro"><img src="./assets/logo.png" alt="Atiera"><h1>ATIERA <span>HOTEL &amp;<br>RESTAURANT</span> HR3</h1><p>Secure • Fast • Intuitive</p></section><section class="login-card"><div class="login-heading"><img class="login-mobile-brand" src="./assets/logo.png" alt="Atiera HR3">${themeControl(s, true)}</div><h2>Login</h2><p>Use your administrator credentials to continue.</p><form data-form="login"><div class="login-float-field"><input id="username" name="username" type="text" placeholder=" " required autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="user-help"><label for="username">Email</label><span class="login-field-icon">${icon('user')}</span></div><p id="user-help" class="login-user-help">e.g., <code>admin</code> or <code>admin@example.com</code></p><div class="login-float-field"><input id="password" name="password" type="password" placeholder=" " required autocomplete="current-password"><label for="password">Password</label>${button('', 'toggle-password', 'aria-label="Show password" data-target="password"', 'password-toggle', 'eye')}</div><div class="login-forgot">${button('Forgot Password?', 'forgot-password', '', 'text-button')}</div><label class="demo-captcha"><input type="checkbox" name="demoCaptcha" aria-label="Simulate CAPTCHA verification"><span>I'm not a robot</span><span class="captcha-brand">${icon('refresh')}<small>reCAPTCHA</small><em>Demo</em></span></label><div class="login-terms"><input id="terms" type="checkbox" name="terms" required checked><label for="terms">By Logging in you agree to the ${link('privacy', 'Privacy Policy')} and ${link('terms', 'Terms &amp; Conditions')}.</label></div><label class="login-remember"><input type="checkbox" name="remember">Remember me</label><p class="form-error" hidden role="alert"></p><button class="btn login-submit" type="submit">Sign In</button></form><div class="login-or">Or</div><div class="login-alternatives">${button('Quick Sign In', 'quick-login', '', 'outline')}${button('QR Sign In', 'qr-login', '', 'outline')}</div><p class="login-legal">© ${today().slice(0, 4)} ATIERA BSIT 4101 CLUSTER 1 | ${link('mobile', 'Download App')}<br>${link('face', 'Face Recognition')}</p><p class="demo-credentials">Demo login: <code>admin</code> / <code>admin</code></p></section>${button(icon('accessibility'), 'accessibility', 'aria-label="Accessibility settings"', 'login-accessibility')}${button('🍪', 'cookies', 'aria-label="Cookie preferences"', 'cookie-button')}</main>`;
+  const language = s.settings.loginLanguage === 'fil' ? 'fil' : 'en';
+  const fil = language === 'fil';
+  const text = (english, filipino) => fil ? filipino : english;
+  const dark = s.settings.theme === 'dark';
+  return `<main class="staff-login" id="main-content">
+    <section class="staff-login-brand">
+      <a href="#/hotel" class="staff-wordmark"><img src="./assets/logo.png" alt="Atiera"><span>Hotel &amp; Restaurant</span></a>
+      <div class="staff-welcome">
+        <p class="staff-kicker">${text('Atiera team workspace', 'Workspace ng Atiera')}</p>
+        <h1>${text('Great hospitality.', 'Mahusay na serbisyo.')}<br><em>${text('Exceptional people.', 'Natatanging mga tao.')}</em></h1>
+        <p>${text('Manage your team, hotel and restaurant in one workspace.', 'Pamahalaan ang iyong koponan, hotel at restawran sa iisang workspace.')}</p>
+        ${link('hotel', text('Explore the guest site', 'Bisitahin ang site ng bisita'), 'staff-guest-link')}
+      </div>
+      <span class="staff-brand-footer">ATIERA Hotel &amp; Restaurant</span>
+    </section>
+    <section class="staff-login-main" lang="${language}">
+      <header class="staff-login-header"><span class="staff-kicker">Atiera workspace</span><div>
+        ${button(dark ? 'Light mode' : 'Dark mode', 'theme', 'aria-label="Toggle dark mode"', 'secondary', 'sun')}
+        <div class="staff-language" role="group" aria-label="Sign-in language">${['en', 'fil'].map(code => button(code.toUpperCase(), 'login-language', `data-language="${code}" aria-pressed="${language === code}"`)).join('')}</div>
+        ${button('', 'accessibility', 'aria-label="Accessibility settings"', 'secondary', 'accessibility')}
+      </div></header>
+      <section class="login-card staff-signin-card"><p class="staff-kicker">${text('Welcome to Atiera', 'Maligayang pagdating sa Atiera')}</p>
+        <h2>${text('Sign in to your workspace', 'Mag-sign in sa iyong workspace')}</h2>
+        <p class="staff-credentials">${text('Demo credentials', 'Demo account')} <code>admin</code> / <code>admin</code></p>
+        <form data-form="login">
+          <div class="login-float-field"><input id="username" name="username" type="text" placeholder=" " required autocomplete="username" autocapitalize="none" spellcheck="false"><label for="username">${text('Email or username', 'Email o username')}</label><span class="login-field-icon">${icon('user')}</span></div>
+          <div class="login-float-field"><input id="password" name="password" type="password" placeholder=" " required autocomplete="current-password"><label for="password">${text('Password', 'Password')}</label>${button('', 'toggle-password', 'aria-label="Show password" data-target="password"', 'password-toggle', 'eye')}</div>
+          <div class="staff-help-links">${button(text('Need help signing in?', 'Kailangan ng tulong?'), 'forgot-password', '', 'text-button')}${button(text('Forgot password?', 'Nakalimutan ang password?'), 'forgot-password', '', 'text-button')}</div>
+          <label class="staff-check"><input id="terms" type="checkbox" name="terms" required checked><span>${text('I agree to the', 'Sumasang-ayon ako sa')} ${link('privacy', 'Privacy Policy')} ${text('and', 'at')} ${link('terms', 'Terms &amp; Conditions')}.</span></label>
+          <label class="staff-check"><input type="checkbox" name="remember">${text('Remember me', 'Tandaan ako')}</label>
+          <p class="form-error" hidden role="alert"></p>
+          <button class="btn staff-submit" type="submit">${text('Sign In', 'Mag-sign in')} ${icon('chevron')}</button>
+        </form>
+        <div class="login-or">${text('or sign in with', 'o mag-sign in gamit ang')}</div>
+        <div class="staff-signin-options">${button(text('Quick sign in', 'Mabilis na pag-sign in'), 'quick-login', '', 'secondary', 'key')}${button(text('QR sign in', 'Mag-sign in gamit ang QR'), 'qr-login', '', 'secondary', 'qr')}</div>
+        <p class="login-legal">${link('hotel', text('Guest website', 'Site ng bisita'))} · ${link('mobile', 'App preview')} · ${link('face', 'Face recognition')}</p>
+      </section>
+      ${button('🍪', 'cookies', 'aria-label="Cookie preferences"', 'cookie-button')}
+    </section>
+  </main>`;
 }
 export function faceMarkup(s, p, signedIn) {
   const employee = findEmployee(s, p.get('employee') || 'emp-1') || findEmployee(s, 'emp-1');

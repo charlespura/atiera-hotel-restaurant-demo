@@ -237,3 +237,82 @@
 @media(max-width:500px){.live-office-page .office-floor{width:100%;column-gap:3px;row-gap:5px}.live-office-page .office-room{min-height:65px}}
 .staff-language .btn[aria-pressed=false]{background:transparent;color:var(--text)}
 .staff-signin-card.login-card>.staff-kicker{color:var(--office-accent)}
+
+.module-navigation {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 18px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.module-tabs {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.module-tabs a, .module-config summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.module-tabs a[aria-current="page"], .module-tabs a:hover,
+.module-config summary.active, .module-config summary:hover,
+.module-config .configure-menu a:hover, .module-config .configure-menu a[aria-current="page"] {
+  color: var(--office-accent);
+  background: color-mix(in srgb, var(--office-accent) 12%, var(--panel));
+}
+.module-navigation .icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.module-config {
+  position: relative;
+  flex: none;
+  align-self: center;
+  border-left: 1px solid var(--line);
+  padding-left: 5px;
+}
+.module-config summary {
+  cursor: pointer;
+  list-style: none;
+}
+.module-config summary::-webkit-details-marker {
+  display: none;
+}
+.module-config .configure-menu {
+  margin-top: 6px;
+  min-width: min(210px, 75vw);
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+.header-actions .workspace-accessibility {
+  flex: none;
+  color: var(--office-accent);
+}
+@media (max-width: 700px) {
+  .module-navigation { margin-bottom: 13px; }
+  .module-tabs a, .module-config summary { padding-inline: 7px; }
+  .header-actions .workspace-accessibility { padding-inline: 4px; }
+}
+@media print {
+  .module-navigation { display: none; }
+}

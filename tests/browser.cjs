@@ -114,6 +114,25 @@ const ROOT = path.resolve(__dirname, '..');
     await page.locator('[data-action=fullscreen]').click(); await page.waitForFunction(() => !document.fullscreenElement);
     checks.push('Reference dashboard layout, notification dropdown/read actions, fullscreen and focus mode');
     for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await go('absences');
+      const nav = page.getByRole('navigation', { name: 'Time and Attendance submodules' });
+      await nav.getByRole('link', { name: 'Absence Management' }).waitFor();
+      assert.equal(await nav.getByRole('link', { name: 'Absence Management' }).getAttribute('aria-current'), 'page');
+      const [tab, config] = await Promise.all([nav.locator('.module-tabs').boundingBox(), nav.locator('summary').boundingBox()]);
+      assert.ok(Math.abs(tab.y + tab.height / 2 - config.y - config.height / 2) < 2, 'Configure should align with the Attendance tabs');
+      await nav.getByText('Configure', { exact: true }).click();
+      await nav.getByRole('link', { name: 'Allowed Locations' }).click();
+      await page.waitForURL(/#\/locations$/);
+      const accessibility = page.locator('.topbar').getByRole('button', { name: 'Accessibility settings' });
+      await accessibility.click();
+      await page.locator('#modal[open]').waitFor();
+      await page.getByRole('button', { name: 'Close dialog' }).click();
+      assert.equal(await page.locator('.floating-help').count(), 0);
+    }
+    checks.push('Single-row Attendance navigation, Configure and the header accessibility control');
+
+    for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
       for (let i = 0; i < routes.length; i++) {
         const r = routes[i]; await go(r.id);
